@@ -1,0 +1,70 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: warehouse_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-warehouse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-warehouse_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-warehouse_db}
+      TZ: ${TZ:-Europe/Warsaw}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-warehouse} -d ${POSTGRES_DB:-warehouse_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    container_name: warehouse_app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SECRET_KEY: ${SECRET_KEY:-zmien-mnie-na-bezpieczny-losowy-klucz}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg2://warehouse:warehouse_secret@db:5432/warehouse_db}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@magazyn.local}
+      ADMIN_FIRSTNAME: ${ADMIN_FIRSTNAME:-Administrator}
+      ADMIN_LASTNAME: ${ADMIN_LASTNAME:-Magazynu}
+      READONLY_USERNAME: ${READONLY_USERNAME:-podglad}
+      READONLY_PASSWORD: ${READONLY_PASSWORD:-podglad}
+      READONLY_EMAIL: ${READONLY_EMAIL:-podglad@magazyn.local}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      TZ: ${TZ:-Europe/Warsaw}
+    ports:
+      - "2727:2727"
+    volumes:
+      - .:/app
+
+  backup:
+    image: postgres:16-alpine
+    container_name: warehouse_backup
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-warehouse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-warehouse_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-warehouse_db}
+      BACKUP_DIR: /backups
+      BACKUP_CRON_SCHEDULE: ${BACKUP_CRON_SCHEDULE:-0 0 * * *}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      TZ: ${TZ:-Europe/Warsaw}
+    volumes:
+      - ./backups:/backups
+      - ./docker/backup.sh:/scripts/backup.sh:ro
+      - ./docker/backup-entrypoint.sh:/scripts/backup-entrypoint.sh:ro
+    entrypoint: ["sh", "/scripts/backup-entrypoint.sh"]
+
+volumes:
+  postgres_data:

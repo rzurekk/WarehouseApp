@@ -1,0 +1,106 @@
+{% extends "appbuilder/base.html" %}
+
+{% block content %}
+<div class="container-fluid" style="margin-top: 8px;">
+    <div class="mp-page-header">
+        <div>
+            <h2><i class="fa fa-exclamation-triangle text-danger"></i> Alerty niskiego stanu magazynowego</h2>
+            <p class="text-muted" style="margin-bottom: 0;">
+                Lista aktywnych produktów, których łączny stan w magazynie spadł poniżej ustalonego minimum.
+            </p>
+        </div>
+    </div>
+
+    <!-- Filtry i eksport -->
+    <div class="panel panel-default">
+        <div class="panel-body">
+            <form method="get" class="mp-inline-filters">
+                <div class="mp-inline-filters-left">
+                    <select name="category_id" id="category_id" class="form-control" style="min-width: 180px;">
+                        <option value="">Wszystkie kategorie</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat.id }}" {% if selected_category_id == cat.id %}selected{% endif %}>
+                            {{ cat.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <input type="text" name="q" id="q" value="{{ search_query }}"
+                           class="form-control" style="min-width: 210px;" placeholder="Szukaj: nazwa, SKU lub kod...">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa fa-filter"></i> Filtruj
+                    </button>
+                    <a href="{{ url_for('LowStockAlertView.index') }}" class="btn btn-default">Wyczyść</a>
+                </div>
+
+                <div class="mp-actions-bar">
+                    <a href="{{ url_for('LowStockAlertView.index', category_id=selected_category_id, q=search_query, export='xlsx') }}"
+                       class="btn btn-success">
+                        <i class="fa fa-file-excel-o"></i> Excel (.xlsx)
+                    </a>
+                    <a href="{{ url_for('LowStockAlertView.index', category_id=selected_category_id, q=search_query, export='csv') }}"
+                       class="btn btn-default">
+                        <i class="fa fa-file-text-o"></i> CSV
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tabela alertów -->
+    <div class="panel panel-danger">
+        <div class="panel-heading">
+            Pozycje poniżej minimum: <strong>{{ alerts|length }}</strong>
+            &nbsp;|&nbsp;
+            Szacowany koszt uzupełnienia: <strong>{{ total_restock_cost | pln }}</strong>
+        </div>
+        <div class="panel-body" style="padding: 0;">
+            {% if alerts %}
+            <div class="table-responsive">
+                <table class="table table-striped table-hover" style="margin-bottom: 0;">
+                    <thead>
+                        <tr>
+                            <th>SKU</th>
+                            <th>Kod kreskowy</th>
+                            <th>Produkt</th>
+                            <th>Kategoria</th>
+                            <th>Status</th>
+                            <th class="text-right">Stan obecny</th>
+                            <th class="text-right">Stan min.</th>
+                            <th class="text-right">Brakuje</th>
+                            <th class="text-right">Śr. cena (z PZ)</th>
+                            <th class="text-right">Koszt uzupełnienia</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for a in alerts %}
+                        <tr>
+                            <td style="white-space: nowrap;"><code>{{ a.product.sku }}</code></td>
+                            <td style="white-space: nowrap;">{{ a.product.barcode_link }}</td>
+                            <td><strong>{{ a.product.name }}</strong></td>
+                            <td>{{ a.product.category.name if a.product.category else '—' }}</td>
+                            <td>{{ a.product.stock_status_badge }}</td>
+                            <td class="text-right text-danger" style="white-space: nowrap;"><strong>{{ a.total_stock | qty }} {{ a.product.unit }}</strong></td>
+                            <td class="text-right" style="white-space: nowrap;">{{ a.min_stock_level | qty }} {{ a.product.unit }}</td>
+                            <td class="text-right" style="white-space: nowrap;"><strong>{{ a.shortage | qty }} {{ a.product.unit }}</strong></td>
+                            <td class="text-right" style="white-space: nowrap;">{{ a.product.average_unit_price | pln }}</td>
+                            <td class="text-right" style="white-space: nowrap;"><strong>{{ a.restock_cost | pln }}</strong></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="active">
+                            <th colspan="9" class="text-right">Łączny koszt uzupełnienia do stanów minimalnych:</th>
+                            <th class="text-right" style="white-space: nowrap;">{{ total_restock_cost | pln }}</th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-success text-center" style="padding: 25px; margin: 0;">
+                <i class="fa fa-check-circle fa-lg"></i> Brak alertów dla podanych kryteriów filtrowania.
+            </p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

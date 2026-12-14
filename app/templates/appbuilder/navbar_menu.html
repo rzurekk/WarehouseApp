@@ -1,0 +1,63 @@
+{% macro menu_item(item) %}
+    <a tabindex="-1" href="{{ item.get_url() }}">
+        {% if item.icon %}
+            <i class="fa fa-fw {{ item.icon }}"></i>&nbsp;
+        {% endif %}
+        {{ _(item.label) }}
+    </a>
+{% endmacro %}
+
+{% macro locked_menu_item(item, is_top_level=False) %}
+    <a tabindex="-1"
+       href="#"
+       class="mp-locked-item{% if is_top_level %} mp-locked-nav-link{% endif %}"
+       aria-disabled="true"
+       data-locked-label="{{ _(item.label) }}"
+       title="Brak dostępu: {{ _(item.label) }}">
+        {% if item.icon %}
+            <i class="fa {% if not is_top_level %}fa-fw {% endif %}{{ item.icon }}"></i>&nbsp;
+        {% endif %}
+        <span>{{ _(item.label) }}</span>
+        <i class="fa fa-lock mp-lock-icon" aria-hidden="true"></i>
+    </a>
+{% endmacro %}
+
+{% set is_logged_in = (current_user is defined and current_user.is_authenticated) %}
+
+{% for item1 in menu.get_list() %}
+    {% if item1 | is_menu_visible %}
+        {% if item1.childs %}
+            <li class="dropdown">
+                <a class="dropdown-toggle" data-toggle="dropdown" href="#">
+                    {% if item1.icon %}
+                        <i class="fa {{ item1.icon }}"></i>&nbsp;
+                    {% endif %}
+                    {{ _(item1.label) }}<b class="caret"></b>
+                </a>
+                <ul class="dropdown-menu">
+                {% for item2 in item1.childs %}
+                    {% if item2 %}
+                        {% if item2.name == '-' %}
+                            {% if not loop.last %}
+                                <li class="divider"></li>
+                            {% endif %}
+                        {% elif item2 | is_menu_visible %}
+                            <li>{{ menu_item(item2) }}</li>
+                        {% elif is_logged_in %}
+                            <li class="mp-locked-dropdown-item">{{ locked_menu_item(item2, False) }}</li>
+                        {% endif %}
+                    {% endif %}
+                {% endfor %}
+                </ul>
+            </li>
+        {% else %}
+            <li>
+                {{ menu_item(item1) }}
+            </li>
+        {% endif %}
+    {% elif is_logged_in %}
+        <li class="mp-locked-nav-item">
+            {{ locked_menu_item(item1, True) }}
+        </li>
+    {% endif %}
+{% endfor %}

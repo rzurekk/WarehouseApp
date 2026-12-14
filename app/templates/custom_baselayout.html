@@ -1,0 +1,21 @@
+{% extends "appbuilder/baselayout.html" %}
+
+{% block head_css %}
+  {{ super() }}
+  <script>
+    (function () {
+      var saved = null;
+      try {
+        saved = localStorage.getItem("magazyn_theme");
+      } catch (e) {}
+      var theme = (saved === "light" || saved === "dark") ? saved : "dark";
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
+  <link href="{{ url_for('static', filename='css/theme.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block tail_js %}
+  {{ super() }}
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+{% endblock %}

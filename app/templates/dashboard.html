@@ -1,0 +1,315 @@
+{% extends "appbuilder/base.html" %}
+
+{% macro action_btn(perm, view_name, href, btn_class, icon_class, label, badge_count=None) %}
+    {% if has_perm(perm, view_name) %}
+        <a href="{{ href }}" class="btn {{ btn_class }}">
+            <i class="fa {{ icon_class }}"></i> {{ label }}
+            {% if badge_count is not none %}
+                <span class="badge">{{ badge_count }}</span>
+            {% endif %}
+        </a>
+    {% else %}
+        <a href="#"
+           class="btn {{ btn_class }} mp-locked-item mp-locked-btn"
+           aria-disabled="true"
+           data-locked-label="{{ label }}"
+           title="Brak dostępu: {{ label }}">
+            <i class="fa {{ icon_class }}"></i> {{ label }}
+            {% if badge_count is not none %}
+                <span class="badge">{{ badge_count }}</span>
+            {% endif %}
+            <i class="fa fa-lock mp-lock-icon" aria-hidden="true"></i>
+        </a>
+    {% endif %}
+{% endmacro %}
+
+{% block content %}
+<div class="container-fluid" style="margin-top: 8px;">
+    <div class="mp-page-header">
+        <div>
+            <h2><i class="fa fa-dashboard"></i> Panel główny magazynu</h2>
+            <p class="text-muted" style="margin-bottom: 0;">
+                Szybki podgląd stanów, rezerwacji, alertów, kosztów inwestycji oraz ostatnich operacji.
+            </p>
+        </div>
+    </div>
+
+    <!-- Szybkie akcje -->
+    <div class="mp-actions-bar" style="margin-bottom: 18px;">
+        {{ action_btn('can_add', 'PzDocumentModelView', url_for('PzDocumentModelView.add'), 'btn-success', 'fa-arrow-circle-down', 'Nowe przyjęcie (PZ)') }}
+        {{ action_btn('can_add', 'WzDocumentModelView', url_for('WzDocumentModelView.add'), 'btn-primary', 'fa-arrow-circle-up', 'Nowe wydanie (WZ)') }}
+        {{ action_btn('can_add', 'ZwDocumentModelView', url_for('ZwDocumentModelView.add'), 'btn-info', 'fa-undo', 'Zwrot z produkcji (ZW)') }}
+        {{ action_btn('can_list', 'MaterialReservationModelView', url_for('MaterialReservationModelView.list'), 'btn-default', 'fa-bookmark', 'Rezerwacje materiałów', metrics.active_reservations_count if metrics.active_reservations_count else None) }}
+        {{ action_btn('can_index', 'InvestmentReportView', url_for('InvestmentReportView.index'), 'btn-info', 'fa-calculator', 'Raport kosztów inwestycji') }}
+        {{ action_btn('can_list', 'StocktakeModelView', url_for('StocktakeModelView.list'), 'btn-warning', 'fa-clipboard', 'Remanent', metrics.open_stocktakes_count if metrics.open_stocktakes_count else None) }}
+        {{ action_btn('can_index', 'LowStockAlertView', url_for('LowStockAlertView.index'), 'btn-danger', 'fa-exclamation-triangle', 'Alerty niskiego stanu', metrics.low_stock_count) }}
+        {{ action_btn('can_list', 'ProductModelView', url_for('ProductModelView.list'), 'btn-default', 'fa-cubes', 'Katalog produktów') }}
+    </div>
+
+    <!-- Karty KPI -->
+    <div class="row mp-kpi-row">
+        <div class="col-lg-3 col-md-6 col-sm-6 col-xs-12">
+            <div class="panel panel-primary">
+                <div class="panel-heading">
+                    <i class="fa fa-money"></i> Wartość magazynu (netto)
+                </div>
+                <div class="panel-body text-center">
+                    <h3 style="margin: 6px 0;"><strong>{{ metrics.total_inventory_value | pln }}</strong></h3>
+                    <small class="text-muted">Aktywnych lokalizacji (regały/półki): {{ metrics.total_locations }}</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-md-6 col-sm-6 col-xs-12">
+            <div class="panel panel-info">
+                <div class="panel-heading">
+                    <i class="fa fa-briefcase"></i> Materiały na inwestycjach (WZ)
+                </div>
+                <div class="panel-body text-center">
+                    <h3 style="margin: 6px 0;"><strong>{{ metrics.total_investments_value | pln }}</strong></h3>
+                    <small class="text-muted">
+                        Zarezerwowane: <strong>{{ metrics.total_reserved_value | pln }}</strong> ({{ metrics.active_reservations_count }})
+                    </small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-md-6 col-sm-6 col-xs-12">
+            <div class="panel {% if metrics.low_stock_count > 0 %}panel-danger{% else %}panel-success{% endif %}">
+                <div class="panel-heading">
+                    <i class="fa fa-exclamation-triangle"></i> Alerty niskiego stanu
+                </div>
+                <div class="panel-body text-center">
+                    <h3 style="margin: 6px 0;"><strong>{{ metrics.low_stock_count }}</strong></h3>
+                    <small class="text-muted">
+                        {% if metrics.low_stock_count > 0 %}
+                            Produkty poniżej progu minimalnego
+                        {% else %}
+                            Wszystkie stany w normie
+                        {% endif %}
+                    </small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-md-6 col-sm-6 col-xs-12">
+            <div class="panel panel-default">
+                <div class="panel-heading">
+                    <i class="fa fa-cubes"></i> Aktywne produkty
+                </div>
+                <div class="panel-body text-center">
+                    <h3 style="margin: 6px 0;"><strong>{{ metrics.total_products }}</strong></h3>
+                    <small class="text-muted">Otwarte remanenty: {{ metrics.open_stocktakes_count }}</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alerty + Inwestycje -->
+    <div class="row">
+        <div class="col-lg-6 col-md-12">
+            <div class="panel panel-danger">
+                <div class="panel-heading clearfix">
+                    <i class="fa fa-bell"></i> Produkty wymagające uzupełnienia
+                    <a href="{{ url_for('LowStockAlertView.index') }}" class="btn btn-xs btn-default pull-right">
+                        Zobacz wszystkie
+                    </a>
+                </div>
+                <div class="panel-body" style="padding: 0;">
+                    {% if metrics.low_stock_alerts %}
+                    <div class="table-responsive">
+                        <table class="table table-striped table-condensed" style="margin-bottom: 0;">
+                            <thead>
+                                <tr>
+                                    <th>SKU</th>
+                                    <th>Produkt</th>
+                                    <th class="text-right">Stan</th>
+                                    <th class="text-right">Min.</th>
+                                    <th class="text-right">Brakuje</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for a in metrics.low_stock_alerts[:8] %}
+                                <tr>
+                                    <td><code>{{ a.product.sku }}</code></td>
+                                    <td>{{ a.product.name }}</td>
+                                    <td class="text-right">
+                                        <span class="text-danger"><strong>{{ a.total_stock | qty }} {{ a.product.unit }}</strong></span>
+                                    </td>
+                                    <td class="text-right">{{ a.min_stock_level | qty }} {{ a.product.unit }}</td>
+                                    <td class="text-right">{{ a.shortage | qty }} {{ a.product.unit }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-success text-center" style="padding: 20px; margin: 0;">
+                        <i class="fa fa-check-circle"></i> Brak produktów poniżej stanu minimalnego.
+                    </p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6 col-md-12">
+            <div class="panel panel-info">
+                <div class="panel-heading clearfix">
+                    <i class="fa fa-briefcase"></i> Koszty materiałów wg inwestycji
+                    <a href="{{ url_for('InvestmentReportView.index') }}" class="btn btn-xs btn-default pull-right">
+                        Szczegółowy raport
+                    </a>
+                </div>
+                <div class="panel-body" style="padding: 0;">
+                    {% if metrics.investment_breakdown %}
+                    <div class="table-responsive">
+                        <table class="table table-striped table-condensed" style="margin-bottom: 0;">
+                            <thead>
+                                <tr>
+                                    <th>Kod</th>
+                                    <th>Inwestycja</th>
+                                    <th class="text-right">Wydano (WZ)</th>
+                                    <th class="text-right">Rezerwacje</th>
+                                    <th class="text-right">Budżet</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for inv in metrics.investment_breakdown[:8] %}
+                                <tr>
+                                    <td><strong>{{ inv.code }}</strong></td>
+                                    <td>{{ inv.name }}</td>
+                                    <td class="text-right"><strong>{{ inv.material_value | pln }}</strong></td>
+                                    <td class="text-right text-warning">{{ inv.reserved_value | pln }}</td>
+                                    <td class="text-right">{{ inv.budget | pln }}</td>
+                                    <td class="text-right">
+                                        <a href="{{ url_for('InvestmentReportView.index', investment_id=inv.id) }}"
+                                           class="btn btn-xs btn-primary" title="Raport materiałów">
+                                            <i class="fa fa-search"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted text-center" style="padding: 20px; margin: 0;">
+                        Brak zdefiniowanych inwestycji.
+                    </p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Wartość wg lokalizacji i kategorii + ostatnie ruchy -->
+    <div class="row">
+        <div class="col-lg-4 col-md-12">
+            <div class="panel panel-default">
+                <div class="panel-heading">
+                    <i class="fa fa-map-marker"></i> Wartość zapasów wg lokalizacji
+                </div>
+                <div class="panel-body" style="padding: 0;">
+                    <div class="table-responsive">
+                        <table class="table table-condensed table-striped" style="margin-bottom: 0;">
+                            <thead>
+                                <tr>
+                                    <th>Lokalizacja (Regał / Półka)</th>
+                                    <th class="text-right">Wartość netto</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for loc_name, val in metrics.location_breakdown %}
+                                <tr>
+                                    <td>{{ loc_name }}</td>
+                                    <td class="text-right"><strong>{{ val | pln }}</strong></td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="2" class="text-center text-muted">Brak danych</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel panel-default">
+                <div class="panel-heading">
+                    <i class="fa fa-tags"></i> Wartość zapasów wg kategorii
+                </div>
+                <div class="panel-body" style="padding: 0;">
+                    <div class="table-responsive">
+                        <table class="table table-condensed table-striped" style="margin-bottom: 0;">
+                            <thead>
+                                <tr>
+                                    <th>Kategoria</th>
+                                    <th class="text-right">Wartość netto</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for cat_name, val in metrics.category_breakdown %}
+                                <tr>
+                                    <td>{{ cat_name }}</td>
+                                    <td class="text-right"><strong>{{ val | pln }}</strong></td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="2" class="text-center text-muted">Brak danych</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8 col-md-12">
+            <div class="panel panel-default">
+                <div class="panel-heading clearfix">
+                    <i class="fa fa-history"></i> Ostatnie ruchy magazynowe
+                    <a href="{{ url_for('StockMovementModelView.list') }}" class="btn btn-xs btn-default pull-right">
+                        Pełny rejestr
+                    </a>
+                </div>
+                <div class="panel-body" style="padding: 0;">
+                    <div class="table-responsive">
+                        <table class="table table-striped table-condensed" style="margin-bottom: 0;">
+                            <thead>
+                                <tr>
+                                    <th>Data</th>
+                                    <th>Typ</th>
+                                    <th>Dokument</th>
+                                    <th>Produkt</th>
+                                    <th>Lokalizacja</th>
+                                    <th class="text-right">Zmiana</th>
+                                    <th class="text-right">Wartość</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for m in metrics.recent_movements %}
+                                <tr>
+                                    <td style="white-space: nowrap;"><small>{{ m.movement_date.strftime('%Y-%m-%d %H:%M') }}</small></td>
+                                    <td><small>{{ m.movement_type_label }}</small></td>
+                                    <td style="white-space: nowrap;"><code>{{ m.reference or '—' }}</code></td>
+                                    <td>
+                                        {{ m.product.name if m.product else '' }}
+                                        {% if m.investment %}
+                                            <br><small class="text-info"><i class="fa fa-briefcase"></i> {{ m.investment.code }}</small>
+                                        {% endif %}
+                                    </td>
+                                    <td><small>{{ m.location.full_code if m.location else '' }}</small></td>
+                                    <td class="text-right" style="white-space: nowrap;">{{ m.quantity_change_badge }}</td>
+                                    <td class="text-right" style="white-space: nowrap;">{{ m.total_value | pln }}</td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="7" class="text-center text-muted">Brak zarejestrowanych ruchów.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

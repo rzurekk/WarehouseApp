@@ -1,0 +1,36 @@
+{% extends "appbuilder/base.html" %}
+
+{% block content %}
+<div class="container" style="margin-top: 20px; max-width: 680px;">
+    <div class="panel panel-default">
+        <div class="panel-heading clearfix">
+            <strong><i class="fa fa-barcode"></i> Etykieta magazynowa / Kod kreskowy</strong>
+            <div class="pull-right hidden-print">
+                <button onclick="window.print()" class="btn btn-xs btn-primary">
+                    <i class="fa fa-print"></i> Drukuj etykietę
+                </button>
+                <a href="{{ url_for('ProductModelView.list') }}" class="btn btn-xs btn-default">
+                    <i class="fa fa-arrow-left"></i> Powrót
+                </a>
+            </div>
+        </div>
+        <div class="panel-body text-center" style="padding: 30px;">
+            <h3 style="margin-top: 0;">{{ product.name }}</h3>
+            <p class="text-muted">
+                SKU: <strong><code>{{ product.sku }}</code></strong>
+                &nbsp;|&nbsp;
+                Kategoria: <strong>{{ product.category.name if product.category else '—' }}</strong>
+                &nbsp;|&nbsp;
+                Jednostka: <strong>{{ product.unit }}</strong>
+            </p>
+            <div class="barcode-print-box" style="margin: 22px auto; padding: 16px; border: 1px dashed #bbb; display: inline-block; background: #fff;">
+                {{ barcode_svg }}
+            </div>
+            <p class="text-muted" style="margin-top: 12px;">
+                Zakodowana wartość: <code>{{ encoded_value }}</code> &nbsp;|&nbsp;
+                Śr. cena netto (z PZ): <strong>{{ product.average_unit_price_fmt }}</strong>
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}

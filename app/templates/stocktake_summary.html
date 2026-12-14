@@ -1,0 +1,232 @@
+{% extends "appbuilder/base.html" %}
+
+{% block content %}
+{% set st = summary.stocktake %}
+<div class="container-fluid" style="margin-top: 8px;">
+    <div class="mp-page-header">
+        <div>
+            <h2><i class="fa fa-clipboard"></i> Remanent {{ st.code }} – {{ st.name }}</h2>
+            <p class="text-muted" style="margin-bottom: 0;">
+                Zakres: <strong>{{ st.scope_label }}</strong> &nbsp;|&nbsp;
+                Status: {{ st.status_badge }} &nbsp;|&nbsp;
+                Otwarto: {{ st.started_at.strftime('%Y-%m-%d %H:%M') }}
+                {% if st.closed_at %}
+                    &nbsp;|&nbsp; Zamknięto: {{ st.closed_at.strftime('%Y-%m-%d %H:%M') }}
+                {% endif %}
+            </p>
+        </div>
+        <div class="mp-actions-bar">
+            <a href="{{ url_for('StocktakeReportView.detail', stocktake_id=st.id, q=search_query, only_diff='1' if only_diff else '', export='pdf') }}"
+               class="btn btn-danger">
+                <i class="fa fa-file-pdf-o"></i> PDF
+            </a>
+            <a href="{{ url_for('StocktakeReportView.detail', stocktake_id=st.id, q=search_query, only_diff='1' if only_diff else '', export='xlsx') }}"
+               class="btn btn-success">
+                <i class="fa fa-file-excel-o"></i> Excel (.xlsx)
+            </a>
+            <a href="{{ url_for('StocktakeReportView.detail', stocktake_id=st.id, q=search_query, only_diff='1' if only_diff else '', export='csv') }}"
+               class="btn btn-default">
+                <i class="fa fa-file-text-o"></i> CSV
+            </a>
+            <a href="{{ url_for('StocktakeModelView.list') }}" class="btn btn-default">
+                <i class="fa fa-arrow-left"></i> Lista remanentów
+            </a>
+        </div>
+    </div>
+
+    <!-- Podsumowanie liczbowe -->
+    <div class="row mp-kpi-row">
+        <div class="col-lg-3 col-md-6 col-sm-6 col-xs-12">
+            <div class="panel panel-default">
+                <div class="panel-heading">Postęp spisu</div>
+                <div class="panel-body text-center">
+                    <h4 style="margin: 4px 0;"><strong>{{ st.counted_count }} / {{ st.items_count }}</strong></h4>
+                    <small class="text-muted">Zgodnych: {{ summary.matched_count }} | Do spisania: {{ summary.uncounted_count }}</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6 col-sm-6 col-xs-12">
+            <div class="panel panel-info">
+                <div class="panel-heading">Nadwyżki ({{ summary.surplus_count }})</div>
+                <div class="panel-body text-center">
+                    <h4 style="margin: 4px 0;" class="text-info"><strong>+{{ summary.surplus_value | pln }}</strong></h4>
+                    <small class="text-muted">Wartość nadwyżek</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6 col-sm-6 col-xs-12">
+            <div class="panel panel-danger">
+                <div class="panel-heading">Niedobory ({{ summary.shortage_count }})</div>
+                <div class="panel-body text-center">
+                    <h4 style="margin: 4px 0;" class="text-danger"><strong>-{{ summary.shortage_value | pln }}</strong></h4>
+                    <small class="text-muted">Wartość niedoborów</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6 col-sm-6 col-xs-12">
+            <div class="panel panel-primary">
+                <div class="panel-heading">Bilans różnic netto</div>
+                <div class="panel-body text-center">
+                    <h4 style="margin: 4px 0;"><strong>{{ summary.net_difference_value | pln }}</strong></h4>
+                    <small class="text-muted">Księgowo: {{ summary.system_total_value | pln }}</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel akcji dla otwartego remanentu -->
+    {% if st.status == 'OPEN' %}
+    <div class="panel panel-warning">
+        <div class="panel-heading">
+            <i class="fa fa-wrench"></i> Operacje na otwartym remanencie
+        </div>
+        <div class="panel-body">
+            <div class="mp-actions-bar">
+                {% if can_edit_stocktake %}
+                <form method="post" style="margin: 0;">
+                    {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>{% endif %}
+                    <input type="hidden" name="action" value="populate"/>
+                    <button type="submit" class="btn btn-default">
+                        <i class="fa fa-download"></i> 1. Wczytaj stany z magazynu
+                    </button>
+                </form>
+                <form method="post" style="margin: 0;">
+                    {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>{% endif %}
+                    <input type="hidden" name="action" value="fill_uncounted"/>
+                    <button type="submit" class="btn btn-info"
+                            onclick="return confirm('Ustawić stan z natury = stan księgowy dla wszystkich niepoliczonych pozycji?');">
+                        <i class="fa fa-magic"></i> 2. Uzupełnij niepoliczone wg księgowego
+                    </button>
+                </form>
+                <form method="post" style="margin: 0;">
+                    {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>{% endif %}
+                    <input type="hidden" name="action" value="close"/>
+                    <button type="submit" class="btn btn-success"
+                            onclick="return confirm('Zatwierdzić remanent i skorygować bieżące stany magazynowe? Tej operacji nie można cofnąć.');">
+                        <i class="fa fa-check-circle"></i> 3. Zatwierdź i zamknij remanent
+                    </button>
+                </form>
+                {% else %}
+                <a href="#" class="btn btn-default mp-locked-item mp-locked-btn" aria-disabled="true"
+                   data-locked-label="Wczytywanie stanów remanentu" title="Brak dostępu">
+                    <i class="fa fa-download"></i> 1. Wczytaj stany z magazynu
+                    <i class="fa fa-lock mp-lock-icon" aria-hidden="true"></i>
+                </a>
+                <a href="#" class="btn btn-info mp-locked-item mp-locked-btn" aria-disabled="true"
+                   data-locked-label="Uzupełnianie niepoliczonych pozycji" title="Brak dostępu">
+                    <i class="fa fa-magic"></i> 2. Uzupełnij niepoliczone wg księgowego
+                    <i class="fa fa-lock mp-lock-icon" aria-hidden="true"></i>
+                </a>
+                <a href="#" class="btn btn-success mp-locked-item mp-locked-btn" aria-disabled="true"
+                   data-locked-label="Zatwierdzenie i zamknięcie remanentu" title="Brak dostępu">
+                    <i class="fa fa-check-circle"></i> 3. Zatwierdź i zamknij remanent
+                    <i class="fa fa-lock mp-lock-icon" aria-hidden="true"></i>
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Filtry arkusza -->
+    <div class="panel panel-default">
+        <div class="panel-body">
+            <form method="get" class="mp-inline-filters">
+                <div class="mp-inline-filters-left">
+                    <input type="text" name="q" id="q" value="{{ search_query }}"
+                           class="form-control" style="min-width: 220px;" placeholder="Produkt, SKU lub lokalizacja...">
+                    <label style="margin: 0; font-weight: 500; cursor: pointer;">
+                        <input type="checkbox" name="only_diff" value="1" {% if only_diff %}checked{% endif %}>
+                        Pokaż tylko pozycje z różnicami
+                    </label>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa fa-filter"></i> Filtruj
+                    </button>
+                    <a href="{{ url_for('StocktakeReportView.detail', stocktake_id=st.id) }}" class="btn btn-default">
+                        Wyczyść
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tabela arkusza spisowego -->
+    <div class="panel panel-default">
+        <div class="panel-heading">
+            <i class="fa fa-table"></i> Arkusz spisu z natury ({{ items|length }} pozycji)
+        </div>
+        <div class="panel-body" style="padding: 0;">
+            <form method="post">
+                {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>{% endif %}
+                <input type="hidden" name="action" value="save_counts"/>
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover table-condensed" style="margin-bottom: 0;">
+                        <thead>
+                            <tr>
+                                <th>Lokalizacja</th>
+                                <th>SKU</th>
+                                <th>Produkt</th>
+                                <th class="text-right">Stan księgowy</th>
+                                <th class="text-right" style="min-width: 130px;">Stan z natury</th>
+                                <th class="text-right">Różnica</th>
+                                <th class="text-right">Wartość różnicy</th>
+                                <th>Wynik</th>
+                                <th style="min-width: 170px;">Uwagi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in items %}
+                            <tr>
+                                <td style="white-space: nowrap;"><small>{{ item.location.full_code }}</small></td>
+                                <td style="white-space: nowrap;"><code>{{ item.product.sku }}</code></td>
+                                <td><strong>{{ item.product.name }}</strong></td>
+                                <td class="text-right" style="white-space: nowrap;">{{ item.system_quantity | qty }} {{ item.product.unit }}</td>
+                                <td class="text-right">
+                                    {% if st.status == 'OPEN' and can_edit_stocktake %}
+                                        <input type="number" step="0.001" min="0"
+                                               name="counted_{{ item.id }}"
+                                               value="{{ item.counted_quantity if item.counted_quantity is not none else '' }}"
+                                               class="form-control input-sm text-right"
+                                               style="min-width: 110px;"
+                                               placeholder="Wpisz ilość">
+                                    {% else %}
+                                        <strong>{{ item.counted_quantity_fmt }}</strong>
+                                    {% endif %}
+                                </td>
+                                <td class="text-right" style="white-space: nowrap;">{{ item.difference_fmt }}</td>
+                                <td class="text-right" style="white-space: nowrap;">{{ item.difference_value_fmt }}</td>
+                                <td>{{ item.discrepancy_badge }}</td>
+                                <td>
+                                    {% if st.status == 'OPEN' and can_edit_stocktake %}
+                                        <input type="text" name="note_{{ item.id }}"
+                                               value="{{ item.notes or '' }}"
+                                               class="form-control input-sm"
+                                               style="min-width: 150px;"
+                                               placeholder="Uwagi...">
+                                    {% else %}
+                                        <small>{{ item.notes or '' }}</small>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="9" class="text-center text-muted" style="padding: 20px;">
+                                    Brak pozycji w arkuszu. Kliknij <strong>"1. Wczytaj stany z magazynu"</strong>, aby wygenerować arkusz spisowy.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if st.status == 'OPEN' and can_edit_stocktake and items %}
+                <div class="stocktake-save-bar" style="padding: 12px; border-top: 1px solid rgba(255,255,255,0.08); text-align: right;">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa fa-save"></i> Zapisz wpisane stany z natury
+                    </button>
+                </div>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
