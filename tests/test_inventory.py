@@ -783,15 +783,19 @@ def test_readonly_role_permissions(app, session):
     st_html = ro_client.get(f"/stocktake-report/{st.id}").data.decode("utf-8")
     assert 'data-locked-label="Zatwierdzenie i zamknięcie remanentu"' in st_html
 
+    # Wyloguj podglad przed sprawdzeniem widoku niezalogowanego i innych kont (wspólny app_context testu)
+    ro_client.get("/logout/", follow_redirects=True)
+
+    # Na stronie logowania (niezalogowany użytkownik) zablokowane menu nie jest wyświetlane
+    anon_html = app.test_client().get("/login/").data.decode("utf-8")
+    assert "mp-locked-nav-item" not in anon_html
+
     # Administrator nie widzi żadnych zablokowanych zakładek na Dashboardzie
     admin_client = app.test_client()
     admin_client.post("/login/", data={"username": "admin", "password": "admin"}, follow_redirects=True)
     admin_dash = admin_client.get("/").data.decode("utf-8")
     assert "mp-locked-item" not in admin_dash
-
-    # Na stronie logowania (niezalogowany użytkownik) zablokowane menu nie jest wyświetlane
-    anon_html = app.test_client().get("/login/").data.decode("utf-8")
-    assert "mp-locked-nav-item" not in anon_html
+    admin_client.get("/logout/", follow_redirects=True)
 
     # Rola częściowa (bez dostępu do podzakładki 'Wydania (WZ)' w menu 'Operacje') widzi ją z kłódką
     partial_role = ab.sm.add_role("BezWZ")
