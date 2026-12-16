@@ -61,7 +61,7 @@ def next_sequence_number(
     seq = (
         session.query(DocumentSequence)
         .filter_by(prefix=prefix, year=year)
-        .with_for_update()
+        .with_for_update(of=DocumentSequence)
         .first()
     )
     if seq is None:
@@ -111,7 +111,7 @@ def get_or_create_stock_level(
         product_id=product_id, location_id=location_id
     )
     if lock:
-        query = query.with_for_update()
+        query = query.with_for_update(of=StockLevel)
     level = query.first()
     if level is None:
         location = session.get(Location, location_id)
@@ -169,7 +169,7 @@ def consume_fifo_lots(
             StockLot.remaining_quantity > 0,
         )
         .order_by(StockLot.received_date.asc(), StockLot.id.asc())
-        .with_for_update()
+        .with_for_update(of=StockLot)
         .all()
     )
 
@@ -225,7 +225,7 @@ def _consume_investment_reservations(
             status="ACTIVE",
         )
         .order_by(MaterialReservation.reserved_at.asc(), MaterialReservation.id.asc())
-        .with_for_update()
+        .with_for_update(of=MaterialReservation)
         .all()
     )
 
@@ -392,7 +392,7 @@ def confirm_document(
         level = (
             session.query(StockLevel)
             .filter_by(product_id=product_id, location_id=location_id)
-            .with_for_update()
+            .with_for_update(of=StockLevel)
             .first()
         )
         physical = Decimal(level.quantity) if level else Decimal("0")
@@ -588,7 +588,7 @@ def confirm_document(
                 orig_lot = (
                     session.query(StockLot)
                     .filter_by(id=wz_alloc.stock_lot_id)
-                    .with_for_update()
+                    .with_for_update(of=StockLot)
                     .one()
                 )
                 target_loc = dst or orig_lot.location
@@ -705,7 +705,7 @@ def cancel_document(session: Session, document: StockDocument) -> StockDocument:
         pz_lots = (
             session.query(StockLot)
             .filter(StockLot.pz_document_id == document.id)
-            .with_for_update()
+            .with_for_update(of=StockLot)
             .all()
         )
         for lot in pz_lots:
@@ -723,7 +723,7 @@ def cancel_document(session: Session, document: StockDocument) -> StockDocument:
             level = (
                 session.query(StockLevel)
                 .filter_by(product_id=pid, location_id=lid)
-                .with_for_update()
+                .with_for_update(of=StockLevel)
                 .first()
             )
             current = Decimal(level.quantity) if level else Decimal("0")
@@ -784,7 +784,7 @@ def cancel_document(session: Session, document: StockDocument) -> StockDocument:
             lot = (
                 session.query(StockLot)
                 .filter_by(id=alloc.stock_lot_id)
-                .with_for_update()
+                .with_for_update(of=StockLot)
                 .one()
             )
             lot.remaining_quantity = (
@@ -828,7 +828,7 @@ def cancel_document(session: Session, document: StockDocument) -> StockDocument:
             t_lot = (
                 session.query(StockLot)
                 .filter_by(id=alloc.target_lot_id or alloc.stock_lot_id)
-                .with_for_update()
+                .with_for_update(of=StockLot)
                 .one()
             )
             if Decimal(t_lot.remaining_quantity) < Decimal(alloc.quantity):
@@ -845,7 +845,7 @@ def cancel_document(session: Session, document: StockDocument) -> StockDocument:
             lvl = (
                 session.query(StockLevel)
                 .filter_by(product_id=pid, location_id=lid)
-                .with_for_update()
+                .with_for_update(of=StockLevel)
                 .first()
             )
             current = Decimal(lvl.quantity) if lvl else Decimal("0")

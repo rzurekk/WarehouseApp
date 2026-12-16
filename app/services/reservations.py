@@ -62,7 +62,7 @@ def validate_reservation(session: Session, reservation: MaterialReservation) -> 
         level = (
             session.query(StockLevel)
             .filter_by(product_id=product_id, location_id=location_id)
-            .with_for_update()
+            .with_for_update(of=StockLevel)
             .first()
         )
         physical = Decimal(level.quantity) if level else Decimal("0")
